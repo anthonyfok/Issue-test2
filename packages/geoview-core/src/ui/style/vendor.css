@@ -1,0 +1,10 @@
+/*
+Hold all third party libraries override
+*/
+
+/*
+OpenLayers
+*/
+.ol-scale-line-inner {
+  display: none;
+}

@@ -1,0 +1,369 @@
+import merge from 'lodash/merge';
+import cloneDeep from 'lodash/cloneDeep';
+
+import { Cast, TypeJsonObject, TypeJsonArray } from '@config/types/config-types';
+import { TypeGeoviewLayerType, TypeDisplayLanguage } from '@config/types/map-schema-types';
+import { isvalidComparedToInputSchema, normalizeLocalizedString } from '@config/utils';
+import { EsriGroupLayerConfig } from '@config/types/classes/sub-layer-config/group-node/esri-group-layer-config';
+import { layerEntryIsGroupLayer } from '@config/types/type-guards';
+import { EntryConfigBaseClass } from '@/api/config/types/classes/sub-layer-config/entry-config-base-class';
+
+import { generateId } from '@/core/utils/utilities';
+import { logger } from '@/core/utils/logger';
+
+// ========================
+// #region CLASS DEFINITION
+/**
+ *  Base class for the definition of a Geoview layer configuration.
+ */
+export abstract class AbstractGeoviewLayerConfig {
+  // ==========================
+  // #region PRIVATE PROPERTIES
+
+  /** The language used when interacting with this instance of MapFeatureConfig. */
+  #language: TypeDisplayLanguage;
+
+  /** Cloned copy of the configuration as provided by the user when the constructor was called. */
+  #userGeoviewLayerConfig: TypeJsonObject;
+
+  /** Flag used to indicate that errors were detected in the config provided. */
+  #errorDetectedFlag = false;
+
+  /** The metadata returned by the service endpoint. */
+  #serviceMetadata: TypeJsonObject = {};
+
+  /** The metadata layer tree definition */
+  #metadataLayerTree: EntryConfigBaseClass[] = [];
+  // #endregion PRIVATE PROPERTIES
+
+  // =========================
+  // #region PUBLIC PROPERTIES
+
+  /** The GeoView layer identifier. */
+  geoviewLayerId: string;
+
+  /**
+   * The display name of the layer (English/French). If it is not present the viewer will make an attempt to scrape this
+   * information.
+   */
+  geoviewLayerName!: string;
+
+  /** A flag used to indicate that the layer is a GeoCore layer (default: false). When true, geoviewLayerId must be a geocoreId. */
+  isGeocore: boolean;
+
+  /** The GeoView layer access path (English/French). */
+  metadataAccessPath: string;
+
+  /** Date format used by the service endpoint. */
+  serviceDateFormat: string | undefined;
+
+  /** Date format used by the getFeatureInfo to output date variable. */
+  externalDateFormat: string | undefined;
+
+  /** Boolean indicating if the layer should be included in time awareness functions such as the Time Slider. True by default. */
+  isTimeAware: boolean | undefined;
+
+  /** The layer entries to use from the GeoView layer. */
+  listOfLayerEntryConfig: EntryConfigBaseClass[] = [];
+
+  // GV NOTE START ****************************************************************************************************
+  // The following attribute uses the 'definite assignment assertion' (! after the property name) to indicate that
+  // it will not be null or undefined when used. It is not initialized by the constructor. I'm writing it here, simply,
+  // explicitly, to make it clear that this AbstractGeoviewLayerConfig class owns (and expects) this attribute.
+
+  // The geoviewLayerType property is initialized by the children classes. Each child class knows the value to
+  // assign to this property.
+
+  /** Type of GeoView layer. */
+  geoviewLayerType!: TypeGeoviewLayerType;
+
+  // GV NOTE END *****************************************************************************************************
+  // #endregion PUBLIC PROPERTIES
+
+  // ===================
+  // #region CONSTRUCTOR
+
+  /**
+   * The class constructor saves a cloned copy of the Geoview configuration supplied by the user and runs a validation on it to
+   * find any errors that may have been made. It only initalizes the properties needed to query the service and layer metadata.
+   *
+   * @param {TypeJsonObject} userGeoviewLayerConfig The layer configuration that the user has supplied for instantiation.
+   * @param {TypeDisplayLanguage} language The initial language to use when interacting with the map feature configuration.
+   */
+  constructor(userGeoviewLayerConfig: TypeJsonObject, language: TypeDisplayLanguage) {
+    // Keep a copy of the configuration. It will be used later in the execution flow to overwrite values obtained from the metadata.
+    this.#userGeoviewLayerConfig = cloneDeep(userGeoviewLayerConfig);
+    if (!isvalidComparedToInputSchema(this.getGeoviewLayerSchema(), this.#userGeoviewLayerConfig)) this.setErrorDetectedFlag();
+
+    this.#language = language;
+
+    // GV: GeoCore layers are processed by the configApi. GeoView layer instances do not recognize them as a valid geoView layer Type.
+    // GV: However, whe have the isGeocore flag to keep track of geocore layers that were converted to geoview layers.
+    this.isGeocore = (userGeoviewLayerConfig.isGeocore as boolean) || false;
+    if (this.isGeocore) this.geoviewLayerName = userGeoviewLayerConfig.geoviewLayerName[this.#language] as string;
+    this.geoviewLayerId = (userGeoviewLayerConfig.geoviewLayerId || generateId()) as string;
+    this.metadataAccessPath = normalizeLocalizedString(userGeoviewLayerConfig.metadataAccessPath)![this.#language]!;
+
+    // Validate the structure of the sublayer list and correct it if needed.
+    switch ((this.#userGeoviewLayerConfig?.listOfLayerEntryConfig as TypeJsonArray)?.length) {
+      case undefined:
+      case 0:
+        (this.#userGeoviewLayerConfig.listOfLayerEntryConfig as TypeJsonArray) = [];
+        break;
+      case 1:
+        // Do nothing, the top layer is a single leaf node and the structure is correct.
+        break;
+      default:
+        // We create a group because the node at the top of the layer tree cannot be an array.
+        (this.#userGeoviewLayerConfig.listOfLayerEntryConfig as TypeJsonArray) = [
+          Cast<TypeJsonObject>({
+            layerId: this.#userGeoviewLayerConfig.geoviewLayerId,
+            layerName: { ...(this.#userGeoviewLayerConfig.geoviewLayerName as object) },
+            isLayerGroup: true,
+            listOfLayerEntryConfig: this.#userGeoviewLayerConfig.listOfLayerEntryConfig as TypeJsonArray,
+          }),
+        ];
+        break;
+    }
+
+    // Instanciate the sublayer list.
+    this.listOfLayerEntryConfig = (this.#userGeoviewLayerConfig.listOfLayerEntryConfig as TypeJsonArray)
+      ?.map((subLayerConfig) => {
+        if (layerEntryIsGroupLayer(subLayerConfig)) return new EsriGroupLayerConfig(subLayerConfig, language, this);
+        return this.createLeafNode(subLayerConfig, language, this);
+      })
+      // When a sublayer cannot be created, the value returned is undefined. These values will be filtered.
+      ?.filter((subLayerConfig) => {
+        return subLayerConfig;
+      }) as EntryConfigBaseClass[];
+
+    // Default values are assigned first, then replaced by metadata values and finally by user configuration
+    // if they have new values for these properties.
+    this.applyDefaultValues();
+  }
+  // #endregion CONSTRUCTOR
+
+  // ===============
+  // #region METHODS
+  /*
+   * Methods are listed in the following order: abstract, override, private, protected and public.
+   */
+  // ================
+  // #region ABSTRACT
+  /**
+   * @protected @abstract
+   * The getter method that returns the geoview layer schema to use for the validation.
+   *
+   * @returns {string} The GeoView layer schema associated to the config.
+   */
+  protected abstract getGeoviewLayerSchema(): string;
+
+  /**
+   * @abstract
+   * Get the service metadata from the metadataAccessPath and store it in a private variable of the geoview layer.
+   * The benifit of using a private #metadata is that it is invisible to the schema validation and JSON serialization.
+   */
+  abstract fetchServiceMetadata(): Promise<void>;
+
+  /**
+   * @abstract
+   * The method used to implement the class factory model that returns the instance of the class based on the leaf
+   * type needed.
+   *
+   * @param {TypeJsonObject} layerConfig The sublayer configuration.
+   * @param {TypeLayerInitialSettings | TypeJsonObject} initialSettings The initial settings inherited.
+   * @param {TypeDisplayLanguage} language The initial language to use when interacting with the geoview layer.
+   * @param {AbstractGeoviewLayerConfig} geoviewConfig The GeoView instance that owns the sublayer.
+   * @param {EntryConfigBaseClass} parentNode The The parent node that owns this layer or undefined if it is the root layer..
+   *
+   * @returns {EntryConfigBaseClass | undefined} The sublayer instance or undefined if there is an error.
+   */
+  abstract createLeafNode(
+    layerConfig: TypeJsonObject,
+    language: TypeDisplayLanguage,
+    geoviewConfig: AbstractGeoviewLayerConfig,
+    parentNode?: EntryConfigBaseClass
+  ): EntryConfigBaseClass | undefined;
+
+  /**
+   * @abstract
+   * The method used to implement the class factory model that returns the instance of the class based on the group
+   * type needed.
+   *
+   * @param {TypeJsonObject} layerConfig The sublayer configuration.
+   * @param {TypeLayerInitialSettings | TypeJsonObject} initialSettings The initial settings inherited.
+   * @param {TypeDisplayLanguage} language The initial language to use when interacting with the geoview layer.
+   * @param {AbstractGeoviewLayerConfig} geoviewConfig The GeoView instance that owns the sublayer.
+   * @param {EntryConfigBaseClass} parentNode The The parent node that owns this layer or undefined if it is the root layer..
+   *
+   * @returns {EntryConfigBaseClass | undefined} The sublayer instance or undefined if there is an error.
+   */
+  abstract createGroupNode(
+    layerConfig: TypeJsonObject,
+    language: TypeDisplayLanguage,
+    geoviewConfig: AbstractGeoviewLayerConfig,
+    parentNode?: EntryConfigBaseClass
+  ): EntryConfigBaseClass | undefined;
+  // #endregion ABSTRACT
+
+  // =================
+  // #region PROTECTED
+  /**
+   * @protected
+   * The setter method that sets the metadataLayerTree private property.
+   *
+   * @param {TypeJsonObject} metadataLayerTree The GeoView service metadata.
+   */
+  protected setMetadataLayerTree(metadataLayerTree: EntryConfigBaseClass[]): void {
+    this.#metadataLayerTree = metadataLayerTree;
+  }
+
+  /**
+   * @protected
+   * The getter method that returns the language used to create the geoview layer.
+   *
+   * @returns {TypeDisplayLanguage} The GeoView layer schema associated to the config.
+   */
+  protected getLanguage(): TypeDisplayLanguage {
+    return this.#language;
+  }
+  // #endregion PROTECTED
+
+  // ==============
+  // #region PUBLIC
+  // GV: The benifit of using a setter/getter with a private #property is that it is invisible to the schema
+  // GV: validation and JSON serialization.
+  /**
+   * The getter method that returns the serviceMetadata private property.
+   *
+   * @returns {TypeJsonObject} The GeoView service metadata.
+   */
+  getServiceMetadata(): TypeJsonObject {
+    return this.#serviceMetadata;
+  }
+
+  /**
+   * The setter method that sets the metadata private property.
+   *
+   * @param {TypeJsonObject} metadata The GeoView service metadata.
+   */
+  setServiceMetadata(metadata: TypeJsonObject): void {
+    this.#serviceMetadata = metadata;
+  }
+
+  /**
+   * The getter method that returns the metadataLayerTree private property.
+   *
+   * @returns {EntryConfigBaseClass[]} The metadata layer tree.
+   */
+  getMetadataLayerTree(): EntryConfigBaseClass[] {
+    return this.#metadataLayerTree;
+  }
+
+  /**
+   * The getter method that returns the errorDetected flag.
+   *
+   * @returns {boolean} The errorDetected property associated to the geoview layer config.
+   */
+  getErrorDetectedFlag(): boolean {
+    return this.#errorDetectedFlag;
+  }
+
+  /**
+   * Methode used to set the AbstractGeoviewLayerConfig error flag to true.
+   */
+  setErrorDetectedFlag(): void {
+    this.#errorDetectedFlag = true;
+  }
+
+  /**
+   * The getter method that returns the sublayer configuration. If the layer path doesn't exists, return undefined.
+   *
+   * @returns {EntryConfigBaseClass | undefined} The sublayer configuration.
+   */
+  getSubLayerConfig(layerPath: string): EntryConfigBaseClass | undefined {
+    const pathElement = layerPath.split('/');
+    if (pathElement[0] !== this.geoviewLayerId) return undefined;
+    let { listOfLayerEntryConfig } = this;
+    let pathNode: EntryConfigBaseClass | undefined;
+    for (let i = 1; i < pathElement.length; i++) {
+      pathNode = listOfLayerEntryConfig.find((layerEntryConfig) => layerEntryConfig.layerId === pathElement[i]);
+      if (!pathNode) break;
+      listOfLayerEntryConfig = layerEntryIsGroupLayer(pathNode) ? pathNode.listOfLayerEntryConfig : [];
+    }
+    return pathNode;
+  }
+
+  /**
+   * Sets the error flag for all layers in the provided list of layer entries.
+   *
+   * @param {EntryConfigBaseClass[]} listOfLayerEntryConfig The list of layer entries.
+   */
+  setErrorDetectedFlagForAllLayers(listOfLayerEntryConfig: EntryConfigBaseClass[]): void {
+    listOfLayerEntryConfig.forEach((layerEntry) => {
+      layerEntry.setErrorDetectedFlag();
+      if (layerEntryIsGroupLayer(layerEntry)) this.setErrorDetectedFlagForAllLayers(layerEntry.listOfLayerEntryConfig);
+    });
+  }
+
+  /**
+   * Apply default values. The default values will be overwritten by the values in the metadata when they are analyzed.
+   * The resulting config will then be overwritten by the values provided in the user config.
+   */
+  applyDefaultValues(): void {
+    this.serviceDateFormat = this.serviceDateFormat || 'DD/MM/YYYY HH:MM:SSZ';
+    this.externalDateFormat = this.externalDateFormat || 'DD/MM/YYYY HH:MM:SSZ';
+    this.isTimeAware = this.isTimeAware !== undefined ? this.isTimeAware : true;
+  }
+
+  /**
+   * Apply user configuration over the geoview layer configurations created from the raw metadata.
+   *
+   * @param {TypeJsonObject} userGeoviewLayerConfig Optional parameter that will replace the configuration provided
+   *                                                    at instanciation time.
+   */
+  applyUserConfig(userGeoviewLayerConfig?: TypeJsonObject): void {
+    if (userGeoviewLayerConfig && !isvalidComparedToInputSchema(this.getGeoviewLayerSchema(), userGeoviewLayerConfig)) {
+      logger.logError(
+        `GeoView configuration ${userGeoviewLayerConfig.geoviewLayerId} passed to applyUserConfig is invalid compared to the schema specification and has been ignored.`
+      );
+      return;
+    }
+
+    // if userGeoviewLayerConfig is undefined, use configuration provided at instanciation time. We're using a cloned copy of the
+    // configuration because we're modifying it and don't want it to leak back to the original object.
+    const geoviewLayerConfig = cloneDeep(userGeoviewLayerConfig || this.#userGeoviewLayerConfig);
+
+    if (geoviewLayerConfig.geoviewLayerName) this.geoviewLayerName = geoviewLayerConfig.geoviewLayerName[this.#language] as string;
+    if (geoviewLayerConfig.serviceDateFormat) this.serviceDateFormat = geoviewLayerConfig.serviceDateFormat as string;
+    if (geoviewLayerConfig.externalDateFormat) this.externalDateFormat = geoviewLayerConfig.externalDateFormat as string;
+
+    const convertUserConfigToInternalConfig = (listOfLayerEntryConfig: TypeJsonArray): TypeJsonArray => {
+      return listOfLayerEntryConfig.map((sublayer): TypeJsonObject => {
+        // We disable the eslint no-param-reassign because we want to keep the modifications made to the object passed as parameter.
+        // eslint-disable-next-line no-param-reassign
+        if (sublayer.layerName) sublayer.layerName = sublayer.layerName[this.#language];
+        if (sublayer.isLayerGroup) convertUserConfigToInternalConfig(sublayer.listOfLayerEntryConfig as TypeJsonArray);
+        return sublayer;
+      });
+    };
+    this.listOfLayerEntryConfig = merge(
+      this.listOfLayerEntryConfig,
+      convertUserConfigToInternalConfig(geoviewLayerConfig.listOfLayerEntryConfig as TypeJsonArray)
+    );
+  }
+
+  /**
+   * This method returns the json string of the geoview layer's configuration. The output representation is a multi-line indented
+   * string. Indentation can be controled using the ident parameter. Private variables are not serialized.
+   * @param {number} indent The number of space to indent the output string (default=2).
+   *
+   * @returns {string} The json string corresponding to the map feature configuration.
+   */
+  serialize(indent: number = 2): string {
+    return JSON.stringify(this, undefined, indent);
+  }
+  // #endregion PUBLIC
+  // #endregion METHODS
+  // #endregion CLASS DEFINITION
+}
