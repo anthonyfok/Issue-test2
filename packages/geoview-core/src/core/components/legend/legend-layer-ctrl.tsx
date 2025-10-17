@@ -1,0 +1,185 @@
+import { useTheme } from '@mui/material';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Box,
+  IconButton,
+  Stack,
+  VisibilityOutlinedIcon,
+  HighlightOutlinedIcon,
+  ZoomInSearchIcon,
+  Typography,
+  VisibilityOffOutlinedIcon,
+  HighlightIcon,
+  CenterFocusScaleIcon,
+} from '@/ui';
+import {
+  useLayerHighlightedLayer,
+  useLayerStoreActions,
+  useLayerSelectorType,
+  useLayerSelectorChildren,
+  useLayerSelectorItems,
+  useLayerSelectorControls,
+  useLayerSelectorStatus,
+} from '@/core/stores/store-interface-and-intial-values/layer-state';
+import type { TypeLegendItem, TypeLegendLayer } from '@/core/components/layers/types';
+import {
+  useMapStoreActions,
+  useMapSelectorLayerVisibility,
+  useMapSelectorLayerInVisibleRange,
+  useMapSelectorLayerParentHidden,
+} from '@/core/stores/';
+import { getSxClasses } from './legend-styles';
+import { logger } from '@/core/utils/logger';
+
+interface SecondaryControlsProps {
+  layerPath: string;
+}
+
+type ControlActions = {
+  handleZoomToLayerVisibleScale: (event: React.MouseEvent) => void;
+  handleToggleVisibility: (event: React.MouseEvent) => boolean;
+  handleHighlightLayer: (event: React.MouseEvent) => void;
+  handleZoomTo: (event: React.MouseEvent) => void;
+};
+
+// Constant style outside of render
+const styles = {
+  btnMargin: { marginTop: '-0.3125rem' },
+} as const;
+
+// Custom hook for control actions
+const useControlActions = (layerPath: string): ControlActions => {
+  // Store
+  const { setOrToggleLayerVisibility } = useMapStoreActions();
+  const { setHighlightLayer, zoomToLayerExtent, zoomToLayerVisibleScale } = useLayerStoreActions();
+
+  return useMemo(
+    () => ({
+      handleZoomToLayerVisibleScale: (event: React.MouseEvent): void => {
+        event.stopPropagation();
+        zoomToLayerVisibleScale(layerPath);
+      },
+      handleToggleVisibility: (event: React.MouseEvent): boolean => {
+        event.stopPropagation();
+        return setOrToggleLayerVisibility(layerPath);
+      },
+      handleHighlightLayer: (event: React.MouseEvent): void => {
+        event.stopPropagation();
+        setHighlightLayer(layerPath);
+      },
+      handleZoomTo: (event: React.MouseEvent): void => {
+        event.stopPropagation();
+        zoomToLayerExtent(layerPath).catch((error: unknown) => {
+          logger.logPromiseFailed('in zoomToLayerExtent in legend-layer.handleZoomTo', error);
+        });
+      },
+    }),
+    [layerPath, setHighlightLayer, setOrToggleLayerVisibility, zoomToLayerExtent, zoomToLayerVisibleScale]
+  );
+};
+
+// Create subtitle
+const useSubtitle = (layerPath: string, children: TypeLegendLayer[], items: TypeLegendItem[]): string => {
+  // Hooks
+  const { t } = useTranslation();
+  const parentHidden = useMapSelectorLayerParentHidden(layerPath);
+
+  return useMemo(() => {
+    if (parentHidden) return t('layers.parentHidden');
+
+    if (children.length) {
+      return t('legend.subLayersCount').replace('{count}', children.length.toString());
+    }
+    if (items.length > 1) {
+      return t('legend.itemsCount')
+        .replace('{count}', items.filter((item) => item.isVisible).length.toString())
+        .replace('{totalCount}', items.length.toString());
+    }
+    return '';
+  }, [children.length, items, parentHidden, t]);
+};
+
+// SecondaryControls component (no memo to force re render from layers panel modifications)
+export function SecondaryControls({ layerPath }: SecondaryControlsProps): JSX.Element {
+  // Log
+  logger.logTraceRender('components/legend/legend-layer-ctrl', layerPath);
+
+  // Hooks
+  const { t } = useTranslation<string>();
+  const theme = useTheme();
+  const sxClasses = useMemo(() => getSxClasses(theme), [theme]);
+  const layerType = useLayerSelectorType(layerPath);
+  const layerChildren = useLayerSelectorChildren(layerPath);
+  const layerItems = useLayerSelectorItems(layerPath);
+  const layerControls = useLayerSelectorControls(layerPath);
+  const layerStatus = useLayerSelectorStatus(layerPath);
+  const isVisible = useMapSelectorLayerVisibility(layerPath);
+  const isInVisibleRange = useMapSelectorLayerInVisibleRange(layerPath);
+  const parentHidden = useMapSelectorLayerParentHidden(layerPath);
+  const highlightedLayer = useLayerHighlightedLayer();
+
+  // Is visibility button disabled?
+  const isLayerVisibleCapable = layerControls?.visibility ?? false;
+
+  // Is highlight button disabled?
+  const isLayerHighlightCapable = layerControls?.highlight ?? false;
+
+  // Is zoom to extent button disabled?
+  const isLayerZoomToExtentCapable = layerControls?.zoom ?? false;
+
+  // Is zoom to visible scale button visible?
+  const isZoomToVisibleScaleCapable = !!((layerType as string) !== 'group' && !isInVisibleRange);
+
+  // Component helper
+  const controls = useControlActions(layerPath);
+  const subTitle = useSubtitle(layerPath, layerChildren || [], layerItems || []);
+
+  return (
+    <Stack direction="row" alignItems="center" sx={sxClasses.layerStackIcons}>
+      {!!subTitle.length && <Typography fontSize={14}>{subTitle}</Typography>}
+      <Box sx={sxClasses.subtitle}>
+        <IconButton
+          edge="end"
+          tooltip={t('layers.zoomVisibleScale')!}
+          className={`buttonOutline ${isZoomToVisibleScaleCapable ? '' : 'outOfRangeButton'}`}
+          onClick={controls.handleZoomToLayerVisibleScale}
+        >
+          <CenterFocusScaleIcon />
+        </IconButton>
+        {isLayerVisibleCapable && (
+          <IconButton
+            edge={isInVisibleRange ? false : 'end'}
+            tooltip={t('layers.toggleVisibility')!}
+            className="buttonOutline"
+            onClick={controls.handleToggleVisibility}
+            disabled={!isInVisibleRange || parentHidden || layerStatus === 'error'}
+          >
+            {isVisible ? <VisibilityOutlinedIcon /> : <VisibilityOffOutlinedIcon />}
+          </IconButton>
+        )}
+        {isLayerHighlightCapable && (
+          <IconButton
+            tooltip={t('legend.highlightLayer')!}
+            sx={styles.btnMargin}
+            className="buttonOutline"
+            onClick={controls.handleHighlightLayer}
+            disabled={!isInVisibleRange || parentHidden || !isVisible || layerStatus === 'error'}
+          >
+            {highlightedLayer === layerPath ? <HighlightIcon /> : <HighlightOutlinedIcon />}
+          </IconButton>
+        )}
+        {isLayerZoomToExtentCapable && (
+          <IconButton
+            tooltip={t('legend.zoomTo')!}
+            className="buttonOutline"
+            onClick={controls.handleZoomTo}
+            disabled={!isInVisibleRange || parentHidden || !isVisible || layerStatus === 'error'}
+          >
+            <ZoomInSearchIcon />
+          </IconButton>
+        )}
+      </Box>
+    </Stack>
+  );
+}
