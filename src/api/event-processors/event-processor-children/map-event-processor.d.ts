@@ -1,0 +1,313 @@
+import { Root } from 'react-dom/client';
+import { OverviewMap as OLOverviewMap } from 'ol/control';
+import { Extent } from 'ol/extent';
+import { FitOptions } from 'ol/View';
+import { Coordinate } from 'ol/coordinate';
+import { Size } from 'ol/size';
+import { Pixel } from 'ol/pixel';
+import { TypeBasemapOptions, TypeInteraction, TypeValidMapProjectionCodes, TypePointMarker, TypeHighlightColors, TypeMapViewSettings, TypeFeatureInfoEntry, TypeMapFeaturesInstance } from '@/api/types/map-schema-types';
+import { TypeGeoviewLayerConfig, TypeLayerEntryConfig } from '@/api/types/layer-schema-types';
+import { LayerApi } from '@/geo/layer/layer';
+import { MapViewer, TypeMapState, TypeMapMouseInfo } from '@/geo/map/map-viewer';
+import { TypeMapStateForExportLayout } from '@/core/components/export/utilities';
+import { PluginsContainer } from '@/api/plugin/plugin-types';
+import { TypeMapFeaturesConfig } from '@/core/types/global-types';
+import { TypeClickMarker } from '@/core/components';
+import { AbstractEventProcessor } from '@/api/event-processors/abstract-event-processor';
+import { IMapState, TypeOrderedLayerInfo, TypeScaleInfo } from '@/core/stores/store-interface-and-intial-values/map-state';
+import { TypeHoverFeatureInfo } from '@/core/stores/store-interface-and-intial-values/feature-info-state';
+import { ConfigBaseClass } from '@/api/config/validation-classes/config-base-class';
+export declare class MapEventProcessor extends AbstractEventProcessor {
+    #private;
+    /**
+     * Initializes the map controls
+     * @param {string} mapId - The map id being initialized
+     */
+    static initMapControls(mapId: string): Promise<void>;
+    /**
+     * Shortcut to get the Map state for a given map id
+     * @param {string} mapId - map Id
+     * @returns {IMapState} The Map state
+     */
+    protected static getMapStateProtected(mapId: string): IMapState;
+    /**
+     * Shortcut to get the Map Viewer instance for a given map id
+     * This is use to reduce the use of api.getMapViewer(mapId) and be more explicit
+     * @param {string} mapId - map Id
+     * @returns {MapViewer} The Map viewer instance
+     */
+    static getMapViewer(mapId: string): MapViewer;
+    /**
+     * Shortcut to get the Map Viewer layer api instance for a given map id
+     * This is use to reduce the use of api.getMapViewer(mapId).layer and be more explicit
+     * @param {string} mapId - map Id
+     * @returns {LayerApi} The Map viewer layer API instance
+     */
+    static getMapViewerLayerAPI(mapId: string): LayerApi;
+    /**
+     * Shortcut to get the Map Viewer plugins instance for a given map id
+     * This is use to reduce the use of api.getMapViewer(mapId).plugins and be more explicit
+     * @param {string} mapId - map Id
+     * @returns {PluginsContainer} The map plugins container
+     */
+    static getMapViewerPlugins(mapId: string): Promise<PluginsContainer>;
+    /**
+     * Retrieves the scale information from the DOM elements for the given map ID.
+     * @param {string} mapId - The unique identifier of the map.
+     * @returns {TypeScaleInfo} The scale information object
+     */
+    static getScaleInfoFromDomElement(mapId: string): TypeScaleInfo;
+    /**
+     * Shortcut to get the Map config for a given map id
+     * @param {string} mapId the map id to retrieve the config for
+     * @returns {TypeMapFeaturesConfig | undefined} the map config or undefined if there is no config for this map id
+     */
+    static getGeoViewMapConfig(mapId: string): TypeMapFeaturesConfig | undefined;
+    static getBasemapOptions(mapId: string): TypeBasemapOptions;
+    static getCurrentBasemapOptions(mapId: string): TypeBasemapOptions;
+    /**
+     * Gets initial filter(s) for a layer.
+     * @param {string} mapId - The map id of the state to act on
+     * @param {string} layerPath - The path of the layer
+     * @returns {string | undefined} The initial filter(s) for the layer
+     */
+    static getInitialFilter(mapId: string, layerPath: string): string | undefined;
+    static getPointMarkers(mapId: string): Record<string, TypePointMarker[]>;
+    /**
+     * Gets feature highlight color.
+     * @param {string} mapId - The ID of the map
+     * @returns {TypeHighlightColors} The highlight color
+     */
+    static getFeatureHighlightColor(mapId: string): TypeHighlightColors;
+    static clickMarkerIconShow(mapId: string, marker: TypeClickMarker): void;
+    static clickMarkerIconHide(mapId: string): void;
+    static highlightBBox(mapId: string, extent: Extent, isLayerHighlight?: boolean): void;
+    static getMapInteraction(mapId: string): TypeInteraction;
+    /**
+     * Gets map layer paths in order.
+     * @param {string} mapId - The map id
+     * @returns {string[]} The ordered layer paths
+     */
+    static getMapLayerOrder(mapId: string): string[];
+    static getMapState(mapId: string): TypeMapState;
+    /**
+     * Gets the map state information for creating the export layout
+     * @param {string} mapId - The map id
+     * @returns {TypeMapStateForExportLayout} The map state required for the export layout
+     */
+    static getMapStateForExportLayout(mapId: string): TypeMapStateForExportLayout;
+    static setMapAttribution(mapId: string, attribution: string[]): void;
+    static setMapLoaded(mapId: string, mapLoaded: boolean): void;
+    static setMapDisplayed(mapId: string): void;
+    static setMapPointerPosition(mapId: string, pointerPosition: TypeMapMouseInfo): void;
+    static setClickCoordinates(mapId: string, clickCoordinates: TypeMapMouseInfo): void;
+    static getLayersInVisibleRange: (mapId: string) => string[];
+    static setLayerInVisibleRange(mapId: string, layerPath: string, inVisibleRange: boolean): void;
+    static setZoom(mapId: string, zoom: number): void;
+    static setIsMouseInsideMap(mapId: string, inside: boolean): void;
+    static setRotation(mapId: string, rotation: number): void;
+    static setMapSize(mapId: string, size: Size, resizeMap?: boolean): void;
+    static setMapScale(mapId: string, scale: TypeScaleInfo): void;
+    static setMapMoveEnd(mapId: string, centerCoordinates: Coordinate, pointerPosition: TypeMapMouseInfo, degreeRotation: string, isNorthVisible: boolean, mapExtent: Extent, scale: TypeScaleInfo): void;
+    static setInteraction(mapId: string, interaction: TypeInteraction): void;
+    static setProjection(mapId: string, projectionCode: TypeValidMapProjectionCodes): Promise<void>;
+    /**
+     * Sets the home view
+     * @param mapId - The map id
+     * @param view - The view settings
+     */
+    static setHomeButtonView(mapId: string, view: TypeMapViewSettings): void;
+    static rotate(mapId: string, rotation: number): void;
+    static zoom(mapId: string, zoom: number, duration?: number): void;
+    /**
+     * Gets the ordered layer info.
+     * @param {string} mapId - The map id
+     * @returns {TypeOrderedLayerInfo[]} The ordered layer info
+     */
+    static getMapOrderedLayerInfo(mapId: string): TypeOrderedLayerInfo[];
+    /**
+     * Gets the ordered layer info for one layer.
+     * @param {string} mapId - The map id.
+     * @param {string} layerPath - The path of the layer to get.
+     * @returns {TypeOrderedLayerInfo | undefined} The ordered layer info.
+     */
+    static findMapLayerFromOrderedInfo(mapId: string, layerPath: string, orderedLayerInfo?: TypeOrderedLayerInfo[]): TypeOrderedLayerInfo | undefined;
+    /**
+     * Gets the ordered layer info for one layer and its children.
+     * @param {string} mapId - The map id.
+     * @param {string} layerPath - The path of the layer to get.
+     * @param {TypeOrderedLayerInfo[]} orderedLayerInfo - The array of ordered layer info to search, default is current ordered layer info.
+     * @returns {TypeOrderedLayerInfo[] | undefined} The ordered layer info of the layer and its children.
+     */
+    static findMapLayerAndChildrenFromOrderedInfo(mapId: string, layerPath: string, orderedLayerInfo?: TypeOrderedLayerInfo[]): TypeOrderedLayerInfo[];
+    static getMapIndexFromOrderedLayerInfo(mapId: string, layerPath: string): number;
+    static getLegendCollapsibleLayers(mapId: string): TypeOrderedLayerInfo[];
+    static getAllLegendLayersCollapsed(mapId: string): boolean;
+    static getMapLegendCollapsedFromOrderedLayerInfo(mapId: string, layerPath: string): boolean;
+    static getMapVisibilityFromOrderedLayerInfo(mapId: string, layerPath: string): boolean;
+    /**
+     * Checks if any parent of a layer is hidden.
+     * @param {string} mapId - The ID of the map.
+     * @param {string} layerPath - The layer path of the layer to check.
+     */
+    static getMapLayerParentHidden(mapId: string, layerPath: string): boolean;
+    static getMapInVisibleRangeFromOrderedLayerInfo(mapId: string, layerPath: string): boolean;
+    static addHighlightedFeature(mapId: string, feature: TypeFeatureInfoEntry): void;
+    static removeHighlightedFeature(mapId: string, feature: TypeFeatureInfoEntry | 'all'): void;
+    static removeLayerHighlights(mapId: string, layerPath: string): void;
+    /**
+     * Add a point marker
+     * @param {string} mapId - The ID of the map.
+     * @param {string} group - The group to add the markers to.
+     * @param {TypePointMarker} pointMarkers - The point markers to add.
+     */
+    static addPointMarkers(mapId: string, group: string, pointMarkers: TypePointMarker[]): void;
+    /**
+     * Remove a point marker
+     * @param {string} mapId - The ID of the map.
+     * @param {string} group - The group to remove the markers from.
+     * @param {string | Coordinate} idsOrCoordinates - The IDs or coordinates of the markers to remove.
+     */
+    static removePointMarkersOrGroup(mapId: string, group: string, idsOrCoordinates?: string[] | Coordinate[]): void;
+    /**
+     * Update or remove the layer highlight.
+     * @param {string} mapId - The ID of the map.
+     * @param {string} layerPath - The layer path to set as the highlighted layer.
+     * @param {string} highlightedLayerPath - The layer path of the currently highlighted layer.
+     * @returns {string} The layer path of the highlighted layer.
+     */
+    static changeOrRemoveLayerHighlight(mapId: string, layerPath: string, highlightedLayerPath: string): string;
+    static addInitialFilter(mapId: string, layerPath: string, filter: string): void;
+    static setCurrentBasemapOptions(mapId: string, basemapOptions: TypeBasemapOptions): void;
+    static setMapLayerHoverable(mapId: string, layerPath: string, hoverable: boolean): void;
+    static setMapHoverFeatureInfo(mapId: string, hoverFeatureInfo: TypeHoverFeatureInfo): void;
+    static setMapOrderedLayerInfo(mapId: string, orderedLayerInfo: TypeOrderedLayerInfo[]): void;
+    static setMapLayerQueryable(mapId: string, layerPath: string, queryable: boolean): void;
+    static setMapLegendCollapsed(mapId: string, layerPath: string, collapsed: boolean): void;
+    static setAllMapLayerCollapsed(mapId: string, newCollapsed: boolean): void;
+    static setOrToggleMapLayerVisibility(mapId: string, layerPath: string, newValue?: boolean): boolean;
+    /**
+     * Sets the opacity of a layer in the layer legend.
+     * @param {string} mapId - The ID of the map.
+     * @param {string} layerPath - The layer path of the layer to change.
+     * @param {boolean} visibility - The visibility to set.
+     */
+    static setMapLayerVisibilityInStore(mapId: string, layerPath: string, visibility: boolean): void;
+    static setAllMapLayerVisibility(mapId: string, newVisibility: boolean): void;
+    static reorderLayer(mapId: string, layerPath: string, move: number): void;
+    /**
+     * Replace a layer in the orderedLayerInfo array.
+     *
+     * @param {string} mapId The ID of the map to add the layer to.
+     * @param {ConfigBaseClass} layerConfig The config of the layer to add.
+     * @param {string} layerPathToReplace The layerPath of the info to replace.
+     * @return {void}
+     */
+    static replaceOrderedLayerInfo(mapId: string, layerConfig: ConfigBaseClass, layerPathToReplace?: string): void;
+    /**
+     * Add a new layer to the orderedLayerInfo array using a layer config.
+     *
+     * @param {string} mapId The ID of the map to add the layer to.
+     * @param {TypeGeoviewLayerConfig} geoviewLayerConfig The config of the layer to add.
+     * @return {void}
+     */
+    static addOrderedLayerInfoByConfig(mapId: string, geoviewLayerConfig: TypeGeoviewLayerConfig | TypeLayerEntryConfig, index?: number): void;
+    /**
+     * Add new layer info to the orderedLayerInfo array.
+     *
+     * @param {string} mapId The ID of the map to add the layer to.
+     * @param {TypeOrderedLayerInfo} layerInfo The ordered layer info to add.
+     */
+    static addOrderedLayerInfo(mapId: string, layerInfo: TypeOrderedLayerInfo, index?: number): void;
+    /**
+     * Remove a layer from the orderedLayerInfo array.
+     *
+     * @param {string} mapId The ID of the map to remove the layer from.
+     * @param {string} layerPath The path of the layer to remove.
+     * @param {boolean} removeSublayers Should sublayers be removed.
+     * @return {void}
+     */
+    static removeOrderedLayerInfo(mapId: string, layerPath: string, removeSublayers?: boolean): void;
+    static getOverviewMapControl(mapId: string, div: HTMLDivElement): OLOverviewMap;
+    static setOverviewMapVisibility(mapId: string, visible: boolean): void;
+    static resetBasemap(mapId: string): Promise<void>;
+    static setBasemap(mapId: string, basemapOptions: TypeBasemapOptions): Promise<void>;
+    static setMapKeyboardPanInteractions(mapId: string, panDelta: number): void;
+    static setActiveMapInteractionWCAG(mapId: string, active: boolean): void;
+    /**
+     * Set the React root overview map element so it can be destroy if the map element is destroyed
+     *
+     * @param mapId The map id.
+     * @param overviewRoot The React root element for the overview map
+     */
+    static setMapOverviewMapRoot(mapId: string, overviewRoot: Root): void;
+    /**
+     * Zoom to the specified extent.
+     *
+     * @param {string} mapId The map id.
+     * @param {Extent} extent The extent to zoom to.
+     * @param {FitOptions} options The options to configure the zoomToExtent (default: { padding: [100, 100, 100, 100], maxZoom: 11, duration: 500 }).
+     */
+    static zoomToExtent(mapId: string, extent: Extent, options?: FitOptions): Promise<void>;
+    static zoomToGeoLocatorLocation(mapId: string, coords: Coordinate, bbox?: Extent): Promise<void>;
+    /**
+     * Return to initial view state of map using config.
+     *
+     * @param {string} mapId - ID of the map to return to original view
+     * @returns Promise<void>
+     */
+    static zoomToInitialExtent(mapId: string): Promise<void>;
+    /**
+     * Zoom to geolocation position provided.
+     *
+     * @param {string} mapId - ID of map to zoom on
+     * @param {GeolocationPosition} position - Info on position to zoom to.
+     * @returns Promise<void>
+     */
+    static zoomToMyLocation(mapId: string, position: GeolocationPosition): Promise<void>;
+    /**
+     * Zoom to layer visible scale.
+     *
+     * @param {string} mapId - ID of map to zoom on
+     * @param {string} layerPath - Path of layer to zoom to.
+     */
+    static zoomToLayerVisibleScale(mapId: string, layerPath: string): void;
+    /**
+     * Set Z index for layers
+     *
+     * @param {string} mapId - Id of map to set layer Z indices
+     */
+    static setLayerZIndices: (mapId: string) => void;
+    static getPixelFromCoordinate: (mapId: string, coord: Coordinate) => Pixel;
+    static setClickMarkerOnPosition: (mapId: string, position: number[]) => void;
+    /**
+     * Get all active filters for layer.
+     *
+     * @param {string} mapId The map id.
+     * @param {string} layerPath The path for the layer to get filters from.
+     */
+    static getActiveVectorFilters(mapId: string, layerPath: string): (string | undefined)[] | undefined;
+    /**
+     * Apply all available filters to layer.
+     *
+     * @param {string} mapId The map id.
+     * @param {string} layerPath The path of the layer to apply filters to.
+     */
+    static applyLayerFilters(mapId: string, layerPath: string): void;
+    /**
+     * Creates a map config based on current map state.
+     * @param {string} mapId - Id of map.
+     * @param {boolean | "hybrid"} overrideGeocoreServiceNames - Indicates if geocore layer names should be kept as is or returned to defaults.
+     */
+    static createMapConfigFromMapState(mapId: string, overrideGeocoreServiceNames?: boolean | 'hybrid'): TypeMapFeaturesInstance | undefined;
+    /**
+     * Searches through a map config and replaces any matching layer names with their provided partner.
+     *
+     * @param {string[][]} namePairs -  The array of name pairs. Presumably one english and one french name in each pair.
+     * @param {TypeMapFeaturesInstance} mapConfig - The config to modify.
+     * @param {boolean} removeUnlisted - Remove any layer name that doesn't appear in namePairs.
+     * @returns {TypeMapFeaturesInstance} Map config with updated names.
+     */
+    static replaceMapConfigLayerNames(namePairs: string[][], mapConfig: TypeMapFeaturesInstance, removeUnlisted?: boolean): TypeMapFeaturesInstance;
+}
+//# sourceMappingURL=map-event-processor.d.ts.map

@@ -1,0 +1,10 @@
+import { Theme } from '@mui/material/styles';
+import { SxStyles } from '@/ui/style/types';
+/**
+ * Get custom sx classes for the guide
+ *
+ * @param {Theme} theme the theme object
+ * @returns {Object} the sx classes object
+ */
+export declare const getSxClasses: (theme: Theme) => SxStyles;
+//# sourceMappingURL=guide-style.d.ts.map

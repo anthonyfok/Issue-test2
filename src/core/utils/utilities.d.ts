@@ -1,0 +1,240 @@
+import { Root } from 'react-dom/client';
+import { TypeDisplayLanguage } from '@/api/types/map-schema-types';
+import { TypeGuideObject } from '@/core/stores/store-interface-and-intial-values/app-state';
+/**
+ * Take string like "My string is __param__" and replace parameters (__param__) from array of values
+ *
+ * @param {unknown[]} params - An array of parameters to replace, i.e. ['short']
+ * @param {string} message - The original message, i.e. "My string is __param__"
+ * @returns {string} Message with values replaced "My string is short"
+ */
+export declare function replaceParams(params: unknown[], message: string): string;
+/**
+ * Return proper language Geoview localized values from map i18n instance
+ *
+ * @param {TypeDisplayLanguage} language - The language to get the message in
+ * @param {string} messageKey - The localize key to read the message from
+ * @param {unknown[] | undefined} params - An array of parameters to replace, i.e. ['short']
+ * @returns {string} The translated message with values replaced
+ */
+export declare function getLocalizedMessage(language: TypeDisplayLanguage, messageKey: string, params?: unknown[] | undefined): string;
+/**
+ * Deep merge objects together. Latest object will overwrite value on previous one
+ * if property exist.
+ * @param {unknown[]} objects - The objects to deep merge.
+ * @returns {T} The merged object
+ */
+export declare function deepMergeObjects<T>(...objects: unknown[]): T;
+/**
+ * Check if an object is empty
+ * @param {object} obj - The object to test
+ * @returns true if the object is empty, false otherwise
+ */
+export declare function isObjectEmpty(obj: object): boolean;
+/**
+ * Get the URL of main script cgpv-main so we can access the assets
+ * @returns {string} The URL of the main script
+ */
+export declare function getScriptAndAssetURL(): string;
+/**
+ * Generates a unique id of the specified length.
+ * @param {8 | 18 | 36} length - Number of characters to return.
+ * @returns {string} The id.
+ */
+export declare function generateId(length?: 8 | 18 | 36): string;
+/**
+ * Validates the GeoCore UUIDs.
+ * @param {string} uuid The UUID to validate.
+ * @returns {boolean} Returns true if the UUID respect the format.
+ */
+export declare function isValidUUID(uuid: string): boolean;
+/**
+ * Set alpha for a color
+ * @param {number[]} colorArray - The array of color numbers
+ * @param {number} alpha - The new alpha
+ *
+ * @returns {number[]} the color with the alpha set
+ */
+export declare function setAlphaColor(colorArray: number[], alpha: number): number[];
+/**
+ * Validates if a JSON string is well formatted
+ * @param {string} str - The string to test
+ * @returns {bollean} true if the JSON is valid, false otherwise
+ */
+export declare function isJsonString(str: string): boolean;
+/**
+ * Converts an XML document object into a json object
+ * @param {Document | Node | Element} xml - The XML document object
+ * @returns The converted json object
+ */
+export declare function xmlToJson(xml: Document | Node | Element): any;
+/**
+ * Execute a XMLHttpRequest
+ * @param {string} url - The url to request
+ * @returns {Promise<string>} The return value, return is '{}' if request failed
+ * @deprecated Use the core/utils/fetch-helper.ts/Fetch functions instead
+ */
+export declare function getXMLHttpRequest(url: string): Promise<string>;
+/**
+ * Add a UI component to a custom div. Do not listen to event from here, pass in the props
+ *
+ * @param {string} targetDivId - The div id to insert the component in
+ * @param {React.ReactElement} component - The UI react component
+ *
+ * @return {Root} the React root element
+ */
+export declare function addUiComponent(targetDivId: string, component: React.ReactElement): Root;
+/**
+ * Sanitize HTML to remove threat
+ *
+ * @param {string} contentHtml - HTML content to sanitize
+ * @returns {string} Sanitized HTML or empty string if all dirty
+ */
+export declare function sanitizeHtmlContent(contentHtml: string): string;
+export declare function safeStringify(obj: any, space?: number): string;
+/**
+ * Sets up a MutationObserver to monitor when a specific DOM element (e.g., a div container)
+ * is removed from the document. When the element is removed, it triggers a cleanup callback
+ * and disconnects the observer to prevent memory leaks.
+ * @param {string} key - A unique identifier for the element, used to manage observer references.
+ * @param {Element} element - The DOM element to monitor for removal from the DOM tree.
+ * @param {(key: string) => void} onHtmlElementRemoved - The callback executed once the given DOM element gets removed from the DOM tree.
+ */
+export declare function watchHtmlElementRemoval(key: string, element: HTMLElement, onHTMLElementRemoved: (key: string) => void): void;
+/**
+ * Removes comments from JSON config
+ *
+ * @param {string} config Map config to clean
+ * @returns {string} cleaned config object
+ */
+export declare function removeCommentsFromJSON(config: string): string;
+/**
+ * Parses JSON config string into a JSON object of type T.
+ * @param {string} configStr - Map config to parse
+ * @returns {T} Cleaned and parsed config object
+ */
+export declare function parseJSONConfig<T>(configStr: string): T;
+/**
+/**
+ * Export the image data url to a file
+ * @param {string} dataUrl - The data Url to be downloaded.
+ * @param {string} name - The name of exported file
+ * @param {string} format - The format of the exported file
+ */
+export declare function exportFile(dataUrl: string, name: string, format?: 'pdf' | 'png' | 'jpeg'): void;
+/**
+ * Find an object property by regex values. The find is case insensitive.
+ * @param {unknown | undefined} objectItem - The object to search in.
+ * @param {RegExp | RegExp[]} patterns - A single RegExp or an array of RegExp patterns to match in sequence.
+ * @returns {T = Record<string, unknown> | undefined} The value found at the end of the matching path, or undefined if not found.
+ */
+export declare function findPropertyByRegexPath<T = Record<string, unknown>>(objectItem: unknown | undefined, patterns: RegExp | RegExp[]): T | undefined;
+/**
+ * Check string to see if it is an image
+ *
+ * @param {string} item - The item to validate
+ * @returns {boolean} true if it is an image, false otherwise
+ */
+export declare function isImage(item: string): boolean;
+/**
+ * Checks object to see if it can be converted to a string; if not, returns an empty string
+ *
+ * @param {unknown} str - The unknown object to stringify
+ * @return {unknown | string} Returns the original object if it can be converted to a string; '' otherwise
+ */
+export declare function stringify(str: unknown): unknown | string;
+/**
+ * Delay helper function.
+ * @param {number} ms - The number of milliseconds to wait for.
+ * @returns {Promise<void>} Promise which resolves when the delay timeout expires.
+ */
+export declare const delay: (ms: number) => Promise<void>;
+/**
+ * Repeatedly invokes a callback function at a given interval until it returns `true`.
+ * Once the callback returns `true`, the interval is cleared and the polling stops.
+ * @param {() => T} callback - A function that is called every `ms` milliseconds.
+ *                                   If it returns `true`, the interval is cleared.
+ * @param {number} ms - The interval time in milliseconds between callback executions.
+ * @returns {NodeJS.Timeout} The interval timer ID, which can be used to clear the interval manually if needed.
+ */
+export declare const doUntil: <T>(callback: () => T, ms: number) => NodeJS.Timeout;
+/**
+ * Repeatedly invokes a callback function at a specified interval until one of two conditions is met:
+ * - The callback function explicitly returns `true`, indicating the interval should be cleared.
+ * - All provided promises have resolved or rejected.
+ * This is useful for performing a recurring action (e.g., logging or polling) that can end either due to
+ * external completion logic or once all promises are settled.
+ * @param {() => T} callback - A function executed on each interval. If it returns `true`, the interval is cleared.
+ * @param {Promise<unknown>[]} promises - An array of promises whose completion will also stop the interval.
+ * @param {number} ms - The interval duration in milliseconds.
+ * @returns {NodeJS.Timeout} The interval timer, which can be cleared manually if needed.
+ */
+export declare const doUntilPromises: <T>(callback: () => T, promises: Promise<unknown>[], ms: number) => NodeJS.Timeout;
+/**
+ * This generic function checks for a validity of something via the checkCallback() until it's found or until the timer runs out.
+ * When the check callback returns true (or some found object), the doCallback() function is called with the found information.
+ * If checkCallback wasn't found and timer expired, the failCallback() function is called.
+ * @param {function} checkCallback - The function executed to verify a particular condition until it's passed
+ * @param {function} doCallback - The function executed when checkCallback returns true or some object
+ * @param {function} failCallback - The function executed when checkCallback has failed for too long (went over the timeout)
+ * @param {number} timeout - The duration in milliseconds until the task is aborted (defaults to 10 seconds)
+ * @param {number} checkFrequency - The frequency in milliseconds to callback for a check (defaults to 100 milliseconds)
+ */
+export declare function whenThisThenThat<T>(checkCallback: () => T, doCallback: (value: T) => void, failCallback: (reason?: unknown) => void, timeout?: number, checkFrequency?: number): void;
+/**
+ * This asynchronous generic function checks for a validity of something via the checkCallback() until it's found or until the timer runs out.
+ * This method returns a Promise which the developper can use to await or use .then().catch().finally() principles.
+ * @param {function} checkCallback - The function executed to verify a particular condition until it's passed
+ * @param {number} timeout - The duration in milliseconds until the task is aborted (defaults to 10 seconds)
+ * @param {number} checkFrequency - The frequency in milliseconds to check for an update (defaults to 100 milliseconds)
+ */
+export declare function whenThisThen<T>(checkCallback: () => T, timeout?: number, checkFrequency?: number): Promise<T>;
+/**
+ * Escape special characters from string
+ * @param {string} text - The text to escape
+ * @returns {string} Espaced string
+ */
+export declare function escapeRegExp(text: string): string;
+/**
+ * Tries to read an ArrayBuffer into a string by guessing different encodings and returning the best that works to read the content.
+ * @param {ArrayBuffer} buffer - The array buffer to read from.
+ * @param {string[]} encodings - The encodings to try, defaults to ['utf-8', 'windows-1252', 'iso-8859-1'].
+ * @returns { text: string; encoding: string } The best text and the best encoding used for the text
+ */
+export declare function readTextWithBestEncoding(buffer: ArrayBuffer, encodings?: string[]): {
+    text: string;
+    encoding: string;
+};
+/**
+ * Create guide object from .md file.
+ * @param {string} mapId - ID of map.
+ * @param {TypeDisplayLanguage} language - Language to use for guide.
+ * @returns {Promise<TypeGuideObject | undefined>} The guide object
+ */
+export declare function createGuideObject(mapId: string, language: TypeDisplayLanguage, assetsURL: string): Promise<TypeGuideObject | undefined>;
+/**
+ * Callback function which is fired when keyboard key is pressed.
+ * @param {string} key - The keyboard key pressed by user.
+ * @param {string} callbackId - The Id of element which init the focus trap.
+ * @param {boolean} isFocusTrapped - Component is focus trapped enabled.
+ * @param {Function} cb - The callback function to be fired, if needed.
+ */
+export declare function handleEscapeKey(key: string, callbackId: string, isFocusTrapped?: boolean, cb?: () => void): void;
+/**
+ * Check if elemetn is in viewport
+ * @param {Element} el - The element to check for
+ * @returns {Boolean} true if visible, false otherwise
+ */
+export declare function isElementInViewport(el: Element): boolean;
+/**
+ * Scrolls an element into view only if it's not already visible in the viewport.
+ * Respects user's motion preferences by using 'instant' scroll for users who prefer reduced motion.
+ * For 'start': adds offset pixels above the element.
+ * For 'end': adds offset pixels below the element.
+ * For 'center' and 'nearest': uses standard scrollIntoView behavior without offset.
+ * @param {HTMLElement} el - The HTML element to scroll into view if not visible
+ * @param {ScrollLogicalPosition} blockValue - The vertical alignment ('start', 'center', 'end', 'nearest')
+ * @param {number} offset - Offset in pixels for 'start' (top gap) and 'end' (bottom gap) positions (default: 100)
+ */
+export declare function scrollIfNotVisible(el: HTMLElement, blockValue: ScrollLogicalPosition, offset?: number): void;
+//# sourceMappingURL=utilities.d.ts.map
