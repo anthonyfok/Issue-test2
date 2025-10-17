@@ -1,0 +1,43 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/rush/v5/rush.schema.json",
+  "rushVersion": "5.62.3",
+  "pnpmVersion": "6.30.1",
+  "pnpmOptions": {
+    "strictPeerDependencies": false,
+    "useWorkspaces": true
+  },
+  "ensureConsistentVersions": true,
+  "eventHooks": {
+    "preRushInstall": [],
+    "postRushInstall": [],
+    "preRushBuild": [],
+    "postRushBuild": []
+  },
+  "telemetryEnabled": false,
+  "projects": [
+    {
+      "packageName": "geoview-core",
+      "projectFolder": "packages/geoview-core"
+    },
+    {
+      "packageName": "geoview-details-panel",
+      "projectFolder": "packages/geoview-details-panel"
+    },
+    {
+      "packageName": "geoview-overview-map",
+      "projectFolder": "packages/geoview-overview-map"
+    },
+    {
+      "packageName": "geoview-basemap-panel",
+      "projectFolder": "packages/geoview-basemap-panel"
+    },
+    {
+      "packageName": "geoview-layers-panel",
+      "projectFolder": "packages/geoview-layers-panel"
+    },
+    {
+      "packageName": "eslint-and-prettier-config",
+      "projectFolder": "packages"
+    }
+  ]
+}
